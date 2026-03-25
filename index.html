@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="manifest" href="manifest.json">
+    <title>Auto Loadstring Pro</title>
+    <style>
+        :root { --neon: #00f2ea; --bg: #0b0c10; --panel: #1f2833; --purple: #7a00ff; }
+        html, body { height: 100%; width: 100%; margin: 0; padding: 0; background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        .container { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+        
+        .header { background: rgba(0, 242, 234, 0.1); padding: 15px; text-align: center; border-bottom: 1px solid var(--neon); font-weight: bold; text-shadow: 0 0 10px var(--neon); text-transform: uppercase; font-size: 14px; }
+        .tabs { display: flex; border-bottom: 1px solid #333; background: #000; overflow-x: auto; }
+        .tab { flex: 1; min-width: 80px; padding: 12px; text-align: center; font-size: 10px; font-weight: bold; color: #666; cursor: pointer; text-transform: uppercase; white-space: nowrap; }
+        .tab.active { color: var(--neon); border-bottom: 2px solid var(--neon); background: rgba(0, 242, 234, 0.05); }
+
+        .content { padding: 20px; flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; }
+        .box { background: var(--panel); border: 1px solid #333; padding: 15px; border-radius: 12px; margin-bottom: 15px; }
+        .label { font-size: 10px; color: #555; text-transform: uppercase; margin-bottom: 8px; display: block; letter-spacing: 1px; }
+        
+        textarea, input { width: 100%; background: #000; border: 1px solid #333; color: var(--neon); padding: 12px; border-radius: 8px; box-sizing: border-box; font-family: monospace; outline: none; }
+        .btn { background: #111; border: 1px solid var(--neon); color: var(--neon); padding: 15px; width: 100%; border-radius: 8px; cursor: pointer; margin-top: 10px; font-weight: bold; text-transform: uppercase; font-size: 12px; }
+        .btn-purple { border-color: var(--purple); color: var(--purple); }
+        
+        #output { background: rgba(0,0,0,0.5); border: 1px dashed var(--neon); padding: 12px; border-radius: 8px; word-break: break-all; font-family: monospace; font-size: 11px; color: #ccc; margin-top: 10px; min-height: 40px; }
+        .item { background: rgba(255,255,255,0.03); padding: 10px; border-radius: 6px; margin-bottom: 10px; font-size: 10px; border-left: 3px solid var(--purple); }
+        .hidden { display: none !important; }
+
+        .expiry-alert { font-size: 12px; padding: 10px; border-radius: 6px; margin-bottom: 10px; text-align: center; font-weight: bold; }
+        .expiry-good { background: rgba(0, 255, 0, 0.1); color: #00ff00; border: 1px solid #00ff00; }
+        .expiry-bad { background: rgba(255, 0, 0, 0.1); color: #ff4444; border: 1px solid #ff4444; }
+
+        ol { padding-left: 20px; font-size: 12px; color: #ccc; line-height: 1.6; }
+        li { margin-bottom: 10px; }
+        b { color: var(--neon); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">LOADSTRING ENGINE</div>
+    
+    <div class="tabs">
+        <div class="tab active" id="tab-gen" onclick="switchTab('gen')">Maker</div>
+        <div class="tab" id="tab-hist" onclick="switchTab('hist')">History</div>
+        <div class="tab" id="tab-guide" onclick="switchTab('guide')">Guide</div>
+        <div class="tab" id="tab-set" onclick="switchTab('set')">Settings</div>
+    </div>
+
+    <div class="content">
+        <div id="view-gen">
+            <div id="expiry-banner" class="expiry-alert hidden"></div>
+            <div class="box">
+                <span class="label">Paste Script Content</span>
+                <textarea id="scriptBody" rows="10" placeholder="print('Hello Jordan')"></textarea>
+                <button class="btn" id="genBtn" onclick="autoCreateLoadstring()">🚀 GENERATE & UPLOAD</button>
+            </div>
+            <div class="box">
+                <span class="label">Generated Loadstring</span>
+                <div id="output">No script uploaded yet...</div>
+                <button class="btn btn-purple" onclick="copyResult()">COPY TO CLIPBOARD</button>
+            </div>
+        </div>
+
+        <div id="view-hist" class="hidden">
+            <span class="label">Recent Uploads</span>
+            <div id="history-list"></div>
+            <button class="btn" style="border-color:#ff4444; color:#ff4444;" onclick="clearHistory()">CLEAR ALL HISTORY</button>
+        </div>
+
+        <div id="view-guide" class="hidden">
+            <div class="box">
+                <span class="label">How to get your Token</span>
+                <ol>
+                    <li>Click <b>"OPEN GITHUB TOKENS"</b> in the Settings tab.</li>
+                    <li>Add a <b>Note</b> so you remember what it's for.</li>
+                    <li>Select <b>"gist"</b> from the checkbox list.</li>
+                    <li>Generate and <b>Copy</b> the code.</li>
+                    <li><b>Remember:</b> Every 30 days you must make a new token!</li>
+                </ol>
+            </div>
+        </div>
+
+        <div id="view-set" class="hidden">
+            <div class="box">
+                <span class="label">GitHub Connection</span>
+                <div id="status-text" style="font-size: 12px; margin-bottom: 10px; color: #ff4444;">Status: Disconnected</div>
+                <div id="expiry-text" style="font-size: 11px; margin-bottom: 10px; color: #888;"></div>
+                <button class="btn" onclick="openGithubTokens()">🔗 OPEN GITHUB TOKENS</button>
+            </div>
+            <div class="box">
+                <span class="label">Enter Your Token</span>
+                <input type="password" id="ghToken" placeholder="Paste your gists token here...">
+                <button class="btn btn-purple" onclick="saveManualToken()">CONNECT TOKEN</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let token = localStorage.getItem('gh_token') || "";
+    let history = JSON.parse(localStorage.getItem('gh_history') || "[]");
+    let tokenDate = localStorage.getItem('gh_token_date') || null;
+
+    function switchTab(tab) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.getElementById(`tab-${tab}`).classList.add('active');
+        
+        document.getElementById('view-gen').classList.add('hidden');
+        document.getElementById('view-hist').classList.add('hidden');
+        document.getElementById('view-guide').classList.add('hidden');
+        document.getElementById('view-set').classList.add('hidden');
+        document.getElementById(`view-${tab}`).classList.remove('hidden');
+        
+        if(tab === 'hist') renderHistory();
+        if(tab === 'set' || tab === 'gen') updateStatus();
+    }
+
+    function openGithubTokens() {
+        window.open("https://github.com/settings/tokens/new", "_blank");
+    }
+
+    function saveManualToken() {
+        const input = document.getElementById('ghToken').value.trim();
+        if(input) {
+            const now = new Date().getTime();
+            localStorage.setItem('gh_token', input);
+            localStorage.setItem('gh_token_date', now);
+            token = input;
+            tokenDate = now;
+            updateStatus();
+            alert("Token Saved! Countdown started.");
+            switchTab('gen');
+        }
+    }
+
+    function updateStatus() {
+        const st = document.getElementById('status-text');
+        const et = document.getElementById('expiry-text');
+        const banner = document.getElementById('expiry-banner');
+
+        if (token && tokenDate) {
+            const daysLeft = calculateDaysLeft();
+            st.innerText = "Status: Connected ✅";
+            st.style.color = "#00ff00";
+            et.innerText = `Token expires in: ${daysLeft} days`;
+            
+            banner.classList.remove('hidden');
+            banner.innerText = `Token Days Left: ${daysLeft}`;
+            banner.className = daysLeft > 5 ? 'expiry-alert expiry-good' : 'expiry-alert expiry-bad';
+        } else {
+            st.innerText = "Status: Disconnected ❌";
+            st.style.color = "#ff4444";
+            et.innerText = "";
+            banner.classList.add('hidden');
+        }
+    }
+
+    function calculateDaysLeft() {
+        if (!tokenDate) return 0;
+        const now = new Date().getTime();
+        const diff = now - parseInt(tokenDate);
+        const daysPassed = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const daysLeft = 30 - daysPassed;
+        return daysLeft < 0 ? 0 : daysLeft;
+    }
+
+    async function autoCreateLoadstring() {
+        const script = document.getElementById('scriptBody').value.trim();
+        const btn = document.getElementById('genBtn');
+
+        if (!token || calculateDaysLeft() <= 0) return alert("Your token is missing or expired! Please update it in Settings.");
+        if (!script) return alert("Script is empty!");
+
+        btn.innerText = "UPLOADING...";
+        btn.disabled = true;
+
+        try {
+            const response = await fetch('https://api.github.com/gists', {
+                method: 'POST',
+                headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    description: "Auto-Loadstring",
+                    public: true,
+                    files: { "script.lua": { "content": script } }
+                })
+            });
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message);
+
+            const rawUrl = data.files["script.lua"].raw_url;
+            const ls = `loadstring(game:HttpGet("${rawUrl}"))()`;
+            
+            document.getElementById('output').innerText = ls;
+            history.unshift({ date: new Date().toLocaleString(), url: ls });
+            localStorage.setItem('gh_history', JSON.stringify(history));
+            alert("Gist Created Successfully!");
+        } catch (err) {
+            alert("Error: Gist creation failed. Check your token.");
+        } finally {
+            btn.innerText = "🚀 GENERATE & UPLOAD";
+            btn.disabled = false;
+        }
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('history-list');
+        list.innerHTML = history.length ? "" : "<div style='text-align:center; color:#444; padding:20px;'>No history found.</div>";
+        history.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'item';
+            div.innerHTML = `<div style="color:#666; margin-bottom:5px;">${item.date}</div><div style="word-break:break-all;">${item.url}</div>`;
+            div.onclick = () => { navigator.clipboard.writeText(item.url); alert("Copied!"); };
+            list.appendChild(div);
+        });
+    }
+
+    function clearHistory() {
+        if(confirm("Clear history?")) {
+            history = [];
+            localStorage.setItem('gh_history', "[]");
+            renderHistory();
+        }
+    }
+
+    function copyResult() {
+        const text = document.getElementById('output').innerText;
+        if(text.includes("uploaded")) return;
+        navigator.clipboard.writeText(text).then(() => alert("Copied!"));
+    }
+
+    updateStatus();
+</script>
+</body>
+</html>
